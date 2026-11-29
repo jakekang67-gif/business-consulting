@@ -250,6 +250,17 @@ textarea:focus {
   margin: 8px 0 0;
 }
 
+.entity-note {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #c5d6dc;
+  background: #eef6f8;
+  color: var(--brand);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
 .field-hint.warn,
 .error {
   color: var(--err);

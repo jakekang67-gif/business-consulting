@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import { ENTITY_LABEL } from '../domain/entityTypes';
 import type { AnalysisReport } from '../domain/types';
 
 function won(n: number | null | undefined): string | number {
@@ -14,7 +15,7 @@ export function downloadExcelReport(report: AnalysisReport): void {
     ['상호', m.clientName],
     ['Case ID', m.caseId],
     ['업종', m.industriesLabel],
-    ['법인/개인', m.entityType === 'corp' ? '법인' : '개인사업자'],
+    ['사업자 유형', ENTITY_LABEL[m.entityType]],
     ['대상 연도', m.taxYear],
     ['기준일', m.analysisAsOf],
     ['요율 연도', m.rateTableYear],

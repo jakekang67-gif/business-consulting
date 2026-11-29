@@ -7,7 +7,7 @@
 export interface BizRegOcrResult {
   clientName?: string;
   businessRegNo?: string;
-  entityType?: 'corp' | 'sole';
+  entityType?: 'corp' | 'sole' | 'simplified_vat';
   businessTypeText?: string;
   confidence: number;
   stub: boolean;
@@ -30,13 +30,20 @@ export async function stubBizRegOcr(
   // Very light heuristic: if filename contains digits that look like a BRN.
   const digitMatch = file.name.replace(/\D/g, '').match(/\d{10}/);
   const looksCorp = /corp|주식회사|㈜|유한/.test(name);
+  const looksSimplified = /간이|simplified/.test(name);
   const looksSole = /sole|개인|개인사업/.test(name);
 
-  if (digitMatch || looksCorp || looksSole) {
+  if (digitMatch || looksCorp || looksSole || looksSimplified) {
     return {
       clientName: looksCorp ? 'OCR추출_주식회사' : undefined,
       businessRegNo: digitMatch ? digitMatch[0] : undefined,
-      entityType: looksCorp ? 'corp' : looksSole ? 'sole' : undefined,
+      entityType: looksCorp
+        ? 'corp'
+        : looksSimplified
+          ? 'simplified_vat'
+          : looksSole
+            ? 'sole'
+            : undefined,
       businessTypeText: undefined,
       confidence: 0.35,
       stub: true,

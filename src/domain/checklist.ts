@@ -1,5 +1,7 @@
+import { ENTITY_SLOT_OVERRIDES } from './entityTypes';
 import { unionLevel } from './industries';
 import type {
+  EntityType,
   IndustryCode,
   RequirementLevel,
   UploadSlotDef,
@@ -297,40 +299,74 @@ const INDUSTRY_SLOT_OVERRIDES: Partial<
 
 export interface ResolvedSlot {
   def: UploadSlotDef;
+  /** Display name after entity rename (e.g. 법인카드 → 사업용 카드). */
+  nameKo: string;
   level: RequirementLevel;
   hasUpload: boolean;
   files: UploadedFile[];
 }
 
+/**
+ * Industry UNION first, then entity-type override.
+ * Entity `na` hides the slot even if industry required it.
+ * Entity required/recommended can strengthen or soften industry result,
+ * except entity `na` always wins (hide).
+ */
 export function resolveSlotLevel(
   slotId: string,
   industries: IndustryCode[],
   commonLevel: RequirementLevel,
+  entityType: EntityType,
 ): RequirementLevel {
-  if (industries.length === 0) return commonLevel;
-  const levels = industries.map((ind) => {
-    const override = INDUSTRY_SLOT_OVERRIDES[ind]?.[slotId];
-    return override ?? commonLevel;
-  });
-  return unionLevel(levels);
+  const entityOv = ENTITY_SLOT_OVERRIDES[entityType]?.[slotId];
+  if (entityOv?.level === 'na') return 'na';
+
+  let industryLevel: RequirementLevel = commonLevel;
+  if (industries.length > 0) {
+    const levels = industries.map((ind) => {
+      const override = INDUSTRY_SLOT_OVERRIDES[ind]?.[slotId];
+      return override ?? commonLevel;
+    });
+    industryLevel = unionLevel(levels);
+  }
+
+  if (industryLevel === 'na' && !entityOv?.level) return 'na';
+
+  // Entity override replaces industry level when set (other than na, handled above).
+  if (entityOv?.level) return entityOv.level;
+  return industryLevel;
 }
 
 export function resolveChecklist(
   industries: IndustryCode[],
   uploads: UploadedFile[],
+  entityType: EntityType,
 ): ResolvedSlot[] {
   return UPLOAD_SLOTS.map((def) => {
-    const level = resolveSlotLevel(def.slotId, industries, def.commonLevel);
+    const level = resolveSlotLevel(
+      def.slotId,
+      industries,
+      def.commonLevel,
+      entityType,
+    );
+    const entityOv = ENTITY_SLOT_OVERRIDES[entityType]?.[def.slotId];
     const files = uploads.filter((u) => u.slotId === def.slotId);
-    return { def, level, hasUpload: files.length > 0, files };
+    return {
+      def,
+      nameKo: entityOv?.nameKo ?? def.nameKo,
+      level,
+      hasUpload: files.length > 0,
+      files,
+    };
   }).filter((s) => s.level !== 'na');
 }
 
 export function checklistSummary(
   industries: IndustryCode[],
   uploads: UploadedFile[],
+  entityType: EntityType,
 ): { requiredTotal: number; requiredDone: number; recommendedMissing: number } {
-  const slots = resolveChecklist(industries, uploads);
+  const slots = resolveChecklist(industries, uploads, entityType);
   const required = slots.filter((s) => s.level === 'required');
   const recommended = slots.filter((s) => s.level === 'recommended');
   return {
@@ -343,8 +379,9 @@ export function checklistSummary(
 export function canMarkReady(
   industries: IndustryCode[],
   uploads: UploadedFile[],
+  entityType: EntityType,
 ): boolean {
-  const slots = resolveChecklist(industries, uploads);
+  const slots = resolveChecklist(industries, uploads, entityType);
   return slots.filter((s) => s.level === 'required').every((s) => s.hasUpload);
 }
 

@@ -1,6 +1,6 @@
 /** Core domain types for the consultant diagnosis MVP. */
 
-export type EntityType = 'corp' | 'sole';
+export type EntityType = 'corp' | 'sole' | 'simplified_vat';
 
 export type CaseStatus =
   | 'draft'

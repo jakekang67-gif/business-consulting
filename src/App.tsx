@@ -5,7 +5,16 @@ import { IndustrySelect } from './components/IndustrySelect';
 import { ResultsView } from './components/ResultsView';
 import { UploadPanel } from './components/UploadPanel';
 import { createDemoCase, stubFinancialsFromUploads } from './data/demoCase';
-import { canMarkReady, checklistSummary } from './domain/checklist';
+import {
+  canMarkReady,
+  checklistSummary,
+  resolveChecklist,
+} from './domain/checklist';
+import {
+  ENTITY_LABEL,
+  ENTITY_TYPES,
+  entityChecklistNote,
+} from './domain/entityTypes';
 import type {
   AnalysisReport,
   CaseRecord,
@@ -47,8 +56,13 @@ export default function App() {
   const [error, setError] = useState('');
 
   const summary = useMemo(
-    () => checklistSummary(caseRec.industries, caseRec.uploads),
-    [caseRec.industries, caseRec.uploads],
+    () =>
+      checklistSummary(
+        caseRec.industries,
+        caseRec.uploads,
+        caseRec.entityType,
+      ),
+    [caseRec.industries, caseRec.uploads, caseRec.entityType],
   );
 
   const ready = useMemo(
@@ -56,20 +70,47 @@ export default function App() {
       caseRec.disclaimerAck &&
       caseRec.clientName.trim().length > 0 &&
       caseRec.industries.length > 0 &&
-      canMarkReady(caseRec.industries, caseRec.uploads),
+      canMarkReady(
+        caseRec.industries,
+        caseRec.uploads,
+        caseRec.entityType,
+      ),
     [caseRec],
   );
 
   function patch(partial: Partial<CaseRecord>) {
-    setCaseRec((prev) => ({
-      ...prev,
-      ...partial,
-      updatedAt: new Date().toISOString(),
-    }));
+    setCaseRec((prev) => {
+      const next: CaseRecord = {
+        ...prev,
+        ...partial,
+        updatedAt: new Date().toISOString(),
+      };
+      if (partial.entityType && partial.entityType !== prev.entityType) {
+        const visibleIds = new Set(
+          resolveChecklist(
+            next.industries,
+            next.uploads,
+            next.entityType,
+          ).map((s) => s.def.slotId),
+        );
+        next.uploads = next.uploads.filter((u) => visibleIds.has(u.slotId));
+        next.status = canMarkReady(
+          next.industries,
+          next.uploads,
+          next.entityType,
+        )
+          ? 'ready'
+          : 'collecting';
+      }
+      return next;
+    });
   }
 
-  function loadDemo() {
-    const { caseRec: demo, financials: fin } = createDemoCase(CONSULTANT_ID);
+  function loadDemo(entityType?: EntityType) {
+    const { caseRec: demo, financials: fin } = createDemoCase(
+      CONSULTANT_ID,
+      entityType ?? caseRec.entityType,
+    );
     setCaseRec(demo);
     setFinancials(fin);
     setReport(null);
@@ -88,7 +129,7 @@ export default function App() {
       return;
     }
 
-    const demo = createDemoCase(CONSULTANT_ID);
+    const demo = createDemoCase(CONSULTANT_ID, caseRec.entityType);
     let caseForAnalysis: CaseRecord = {
       ...caseRec,
       status: 'analyzed',
@@ -105,6 +146,7 @@ export default function App() {
           uploads: demo.caseRec.uploads,
           clientName: caseRec.clientName || demo.caseRec.clientName,
           businessRegNo: caseRec.businessRegNo || demo.caseRec.businessRegNo,
+          entityType: caseRec.entityType || demo.caseRec.entityType,
           industries:
             caseRec.industries.length > 0
               ? caseRec.industries
@@ -162,7 +204,11 @@ export default function App() {
           <section className="panel">
             <div className="panel-head">
               <h1>Case 작성</h1>
-              <button type="button" className="secondary" onClick={loadDemo}>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => loadDemo()}
+              >
                 데모 데이터 불러오기
               </button>
             </div>
@@ -193,15 +239,18 @@ export default function App() {
                 />
               </label>
               <label>
-                법인/개인 *
+                사업자 유형 *
                 <select
                   value={caseRec.entityType}
                   onChange={(e) =>
                     patch({ entityType: e.target.value as EntityType })
                   }
                 >
-                  <option value="corp">법인</option>
-                  <option value="sole">개인사업자</option>
+                  {ENTITY_TYPES.map((t) => (
+                    <option key={t.code} value={t.code}>
+                      {t.labelKo}
+                    </option>
+                  ))}
                 </select>
               </label>
               <label>
@@ -227,6 +276,8 @@ export default function App() {
                 <input value={caseRec.consultantId} readOnly />
               </label>
             </div>
+
+            <p className="entity-note">{entityChecklistNote(caseRec.entityType)}</p>
 
             <IndustrySelect
               value={caseRec.industries}
@@ -274,24 +325,31 @@ export default function App() {
             <div className="panel-head">
               <h1>자료 업로드 · 체크리스트</h1>
               <p className="meta-line">
-                {caseRec.clientName} · 필수 {summary.requiredDone}/
-                {summary.requiredTotal} · 권장누락 {summary.recommendedMissing}
+                {caseRec.clientName} · {ENTITY_LABEL[caseRec.entityType]} · 필수{' '}
+                {summary.requiredDone}/{summary.requiredTotal} · 권장누락{' '}
+                {summary.recommendedMissing}
                 {ready ? ' · 분석 가능' : ' · 필수 미충족 시에도 데모 분석 가능'}
               </p>
             </div>
 
             <div className="two-col">
               <ChecklistPanel
+                entityType={caseRec.entityType}
                 industries={caseRec.industries}
                 uploads={caseRec.uploads}
               />
               <UploadPanel
+                entityType={caseRec.entityType}
                 industries={caseRec.industries}
                 uploads={caseRec.uploads}
                 onUploadsChange={(uploads) =>
                   patch({
                     uploads,
-                    status: canMarkReady(caseRec.industries, uploads)
+                    status: canMarkReady(
+                      caseRec.industries,
+                      uploads,
+                      caseRec.entityType,
+                    )
                       ? 'ready'
                       : 'collecting',
                   })

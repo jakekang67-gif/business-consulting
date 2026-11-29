@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
+import { ENTITY_LABEL } from '../domain/entityTypes';
 import type { AnalysisReport } from '../domain/types';
 
 function formatWon(n: number | null | undefined): string {
@@ -42,7 +43,7 @@ function buildReportHtml(report: AnalysisReport): string {
   return `
   <div id="pdf-root" style="width:794px;padding:40px;font-family:'Noto Sans KR',sans-serif;color:#1a1a1a;background:#fff;box-sizing:border-box;">
     <h1 style="font-size:20px;margin:0 0 8px;">기업 재무·경영 진단 보고서</h1>
-    <p style="margin:0 0 4px;font-size:13px;">${escapeHtml(m.clientName)} · ${escapeHtml(m.industriesLabel)} · ${escapeHtml(m.analysisAsOf)}</p>
+    <p style="margin:0 0 4px;font-size:13px;">${escapeHtml(m.clientName)} · ${escapeHtml(ENTITY_LABEL[m.entityType])} · ${escapeHtml(m.industriesLabel)} · ${escapeHtml(m.analysisAsOf)}</p>
     <p style="margin:0 0 16px;font-size:12px;color:#555;">Case ${escapeHtml(m.caseId)} · 요율연도 ${m.rateTableYear} · 경영 진단 보조</p>
     <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:20px;">
       <tr>

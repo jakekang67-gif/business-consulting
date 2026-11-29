@@ -1,5 +1,11 @@
 import { resolveChecklist } from '../domain/checklist';
-import type { IndustryCode, RequirementLevel, UploadedFile } from '../domain/types';
+import { entityChecklistNote } from '../domain/entityTypes';
+import type {
+  EntityType,
+  IndustryCode,
+  RequirementLevel,
+  UploadedFile,
+} from '../domain/types';
 
 const LEVEL_KO: Record<RequirementLevel, string> = {
   required: '필수',
@@ -9,12 +15,13 @@ const LEVEL_KO: Record<RequirementLevel, string> = {
 };
 
 interface Props {
+  entityType: EntityType;
   industries: IndustryCode[];
   uploads: UploadedFile[];
 }
 
-export function ChecklistPanel({ industries, uploads }: Props) {
-  const slots = resolveChecklist(industries, uploads);
+export function ChecklistPanel({ entityType, industries, uploads }: Props) {
+  const slots = resolveChecklist(industries, uploads, entityType);
   const primary = slots.filter((s) => s.def.phase === 'primary');
   const secondary = slots.filter((s) => s.def.phase === 'secondary');
   const aux = slots.filter((s) => s.def.phase === 'aux');
@@ -34,7 +41,7 @@ export function ChecklistPanel({ industries, uploads }: Props) {
           {items.map((s) => (
             <li key={s.def.slotId} className={s.hasUpload ? 'done' : s.level}>
               <span className={`badge ${s.level}`}>{LEVEL_KO[s.level]}</span>
-              <span className="name">{s.def.nameKo}</span>
+              <span className="name">{s.nameKo}</span>
               <span className="period">{s.def.periodHint}</span>
               <span className="status">
                 {s.hasUpload
@@ -59,6 +66,7 @@ export function ChecklistPanel({ industries, uploads }: Props) {
 
   return (
     <div className="checklist-panel">
+      <p className="entity-note">{entityChecklistNote(entityType)}</p>
       <Section title="1차 · 공식 재무·세무 / 채권·채무" items={primary} />
       <Section title="2차 · 현금흐름·고정비 / 인건비 / 원가" items={secondary} />
       <Section title="보조" items={aux} />

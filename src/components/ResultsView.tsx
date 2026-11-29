@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { downloadExcelReport } from '../export/excelExport';
 import { downloadPdfReport } from '../export/pdfExport';
+import { ENTITY_LABEL } from '../domain/entityTypes';
 import type { AnalysisReport, PriorityItem } from '../domain/types';
 import { formatWon } from '../utils/format';
 
@@ -71,7 +72,8 @@ export function ResultsView({ report }: Props) {
           <h2>
             {m.clientName}{' '}
             <span className="muted">
-              · {m.industriesLabel} · {m.analysisAsOf}
+              · {ENTITY_LABEL[m.entityType]} · {m.industriesLabel} ·{' '}
+              {m.analysisAsOf}
             </span>
           </h2>
           <p className="meta-line">

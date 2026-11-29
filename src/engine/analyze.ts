@@ -157,7 +157,11 @@ function collectIssues(
   rates: ReturnType<typeof getRateTable>,
 ): Issue[] {
   const issues: Issue[] = [];
-  const slots = resolveChecklist(caseRec.industries, caseRec.uploads);
+  const slots = resolveChecklist(
+    caseRec.industries,
+    caseRec.uploads,
+    caseRec.entityType,
+  );
   const T = ISSUE_THRESHOLDS;
 
   for (const s of slots) {
@@ -165,8 +169,8 @@ function collectIssues(
       issues.push({
         id: 'REQ_SLOT',
         severity: 'error',
-        message: `필수 자료 누락: ${s.def.nameKo}`,
-        evidence: `slot=${s.def.slotId}`,
+        message: `필수 자료 누락: ${s.nameKo}`,
+        evidence: `slot=${s.def.slotId}; entity=${caseRec.entityType}`,
         actionHint: '해당 슬롯에 Excel/CSV(우선) 또는 PDF를 업로드하세요.',
       });
     }
@@ -174,8 +178,8 @@ function collectIssues(
       issues.push({
         id: 'REC_SLOT',
         severity: 'warn',
-        message: `권장 자료 누락: ${s.def.nameKo}`,
-        evidence: `slot=${s.def.slotId}`,
+        message: `권장 자료 누락: ${s.nameKo}`,
+        evidence: `slot=${s.def.slotId}; entity=${caseRec.entityType}`,
         actionHint: '가능하면 자료를 보완해 진단 신뢰도를 높이세요.',
       });
     }
@@ -194,7 +198,7 @@ function collectIssues(
       issues.push({
         id: 'PARSE_FALLBACK',
         severity: 'warn',
-        message: `수치 슬롯에 Excel/CSV 없음(PDF/사진 폴백): ${s.def.nameKo}`,
+        message: `수치 슬롯에 Excel/CSV 없음(PDF/사진 폴백): ${s.nameKo}`,
         evidence: `slot=${s.def.slotId}`,
         actionHint: '동일 자료를 Excel/CSV로 재업로드하면 파싱 정확도가 올라갑니다.',
       });
@@ -415,10 +419,18 @@ export function analyzeCase(
     bep,
     cash,
     financials,
-    checklist: checklistSummary(caseRec.industries, caseRec.uploads),
+    checklist: checklistSummary(
+      caseRec.industries,
+      caseRec.uploads,
+      caseRec.entityType,
+    ),
   });
 
-  const summary = checklistSummary(caseRec.industries, caseRec.uploads);
+  const summary = checklistSummary(
+    caseRec.industries,
+    caseRec.uploads,
+    caseRec.entityType,
+  );
 
   return {
     meta: {

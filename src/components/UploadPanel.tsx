@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { v4 as uuid } from 'uuid';
 import {
   extOf,
@@ -8,11 +8,13 @@ import {
 import { stubBizRegOcr, normalizeBizRegNo } from '../parse/bizRegOcr';
 import type {
   CaseRecord,
+  EntityType,
   IndustryCode,
   UploadedFile,
 } from '../domain/types';
 
 interface Props {
+  entityType: EntityType;
   industries: IndustryCode[];
   uploads: UploadedFile[];
   onUploadsChange: (files: UploadedFile[]) => void;
@@ -20,6 +22,7 @@ interface Props {
 }
 
 export function UploadPanel({
+  entityType,
   industries,
   uploads,
   onUploadsChange,
@@ -29,8 +32,17 @@ export function UploadPanel({
   const [message, setMessage] = useState<string>('');
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const slots = resolveChecklist(industries, uploads);
+  const slots = resolveChecklist(industries, uploads, entityType);
   const active = slots.find((s) => s.def.slotId === activeSlot) ?? slots[0];
+
+  useEffect(() => {
+    const visible = resolveChecklist(industries, uploads, entityType);
+    if (visible.length === 0) return;
+    if (!visible.some((s) => s.def.slotId === activeSlot)) {
+      setActiveSlot(visible[0].def.slotId);
+    }
+    // Re-sync only when entity/industry changes may hide the active slot.
+  }, [entityType, industries]);
 
   async function handleFiles(fileList: FileList | null) {
     if (!fileList || !active) return;
@@ -96,7 +108,7 @@ export function UploadPanel({
         parseStatus,
         note,
       });
-      setMessage(`${file.name} → ${slot.nameKo} 업로드됨`);
+      setMessage(`${file.name} → ${active.nameKo} 업로드됨`);
     }
 
     onUploadsChange(next);
@@ -122,7 +134,7 @@ export function UploadPanel({
             {slots.map((s) => (
               <option key={s.def.slotId} value={s.def.slotId}>
                 [{s.level === 'required' ? '필수' : s.level === 'recommended' ? '권장' : '선택'}]{' '}
-                {s.def.nameKo}
+                {s.nameKo}
               </option>
             ))}
           </select>
@@ -130,6 +142,7 @@ export function UploadPanel({
         <p className="field-hint">
           허용: {active?.def.allowedExt.join(', ')} · {active?.def.periodHint}
           {' · '}Excel/CSV 우선, PDF/사진은 폴백
+          {' · '}사업자 유형에 맞는 슬롯만 표시
         </p>
         <input
           ref={inputRef}
